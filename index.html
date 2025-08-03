@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>水果消消乐</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: #f0f0f0;
+            font-family: Arial, sans-serif;
+        }
+
+        .game-container {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(8, 60px);
+            grid-template-rows: repeat(8, 60px);
+            gap: 2px;
+            background: #ddd;
+            padding: 10px;
+            border-radius: 5px;
+        }
+
+        .cell {
+            width: 60px;
+            height: 60px;
+            background: #fff;
+            border-radius: 5px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: transform 0.2s;
+            font-size: 40px;
+        }
+
+        .cell:hover {
+            transform: scale(1.1);
+        }
+
+        .score, .high-score {
+            text-align: center;
+            margin: 10px 0;
+            font-size: 24px;
+        }
+
+        .selected {
+            background: #ffe4e4;
+        }
+
+        .start-button {
+            display: block;
+            margin: 20px auto;
+            padding: 10px 30px;
+            font-size: 20px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .start-button:hover {
+            background: #45a049;
+        }
+
+        .game-board.disabled {
+            pointer-events: none;
+            opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="score">分数: <span id="score">0</span></div>
+        <div class="high-score">最高分: <span id="highScore">0</span></div>
+        <button class="start-button" id="startButton">开始游戏</button>
+        <div class="game-board" id="gameBoard"></div>
+    </div>
+
+    <script>
+        const fruits = ['🍎', '🍐', '🍊', '🍇', '🍉', '🍌'];
+        const boardSize = 8;
+        let score = 0;
+        let highScore = localStorage.getItem('highScore') || 0;
+        let selectedCells = [];
+        let board = [];
+        let isGameActive = false;
+
+        document.getElementById('highScore').textContent = highScore;
+
+        function createBoard() {
+            const gameBoard = document.getElementById('gameBoard');
+            board = Array(boardSize).fill().map(() => Array(boardSize).fill(null));
+
+            for (let i = 0; i < boardSize; i++) {
+                for (let j = 0; j < boardSize; j++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = i;
+                    cell.dataset.col = j;
+                    cell.addEventListener('click', () => handleCellClick(i, j));
+                    gameBoard.appendChild(cell);
+                    board[i][j] = fruits[Math.floor(Math.random() * fruits.length)];
+                    cell.textContent = board[i][j];
+                }
+            }
+        }
+
+        function handleCellClick(row, col) {
+            const cell = document.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+            const fruit = board[row][col];
+
+            if (!fruit) return;
+
+            if (selectedCells.length > 0) {
+                const lastCell = selectedCells[selectedCells.length - 1];
+                if (!isAdjacent(lastCell, { row, col }) || board[lastCell.row][lastCell.col] !== fruit) {
+                    clearSelection();
+                }
+            }
+
+            cell.classList.add('selected');
+            selectedCells.push({ row, col });
+
+            if (selectedCells.length >= 3 && allSameFruit()) {
+                removeFruits();
+                setTimeout(dropFruits, 300);
+                setTimeout(fillBoard, 600);
+                updateScore(selectedCells.length);
+                clearSelection();
+            }
+        }
+
+        function isAdjacent(cell1, cell2) {
+            const rowDiff = Math.abs(cell1.row - cell2.row);
+            const colDiff = Math.abs(cell1.col - cell2.col);
+            return (rowDiff === 1 && colDiff === 0) || (rowDiff === 0 && colDiff === 1);
+        }
+
+        function allSameFruit() {
+            const firstFruit = board[selectedCells[0].row][selectedCells[0].col];
+            return selectedCells.every(cell => board[cell.row][cell.col] === firstFruit);
+        }
+
+        function removeFruits() {
+            selectedCells.forEach(cell => {
+                board[cell.row][cell.col] = null;
+                const element = document.querySelector(`[data-row="${cell.row}"][data-col="${cell.col}"]`);
+                element.textContent = '';
+            });
+        }
+
+        function dropFruits() {
+            for (let col = 0; col < boardSize; col++) {
+                let emptyRow = boardSize - 1;
+                for (let row = boardSize - 1; row >= 0; row--) {
+                    if (board[row][col] !== null) {
+                        if (row !== emptyRow) {
+                            board[emptyRow][col] = board[row][col];
+                            board[row][col] = null;
+                            const fromElement = document.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+                            const toElement = document.querySelector(`[data-row="${emptyRow}"][data-col="${col}"]`);
+                            toElement.textContent = fromElement.textContent;
+                            fromElement.textContent = '';
+                        }
+                        emptyRow--;
+                    }
+                }
+            }
+        }
+
+        function fillBoard() {
+            for (let i = 0; i < boardSize; i++) {
+                for (let j = 0; j < boardSize; j++) {
+                    if (board[i][j] === null) {
+                        board[i][j] = fruits[Math.floor(Math.random() * fruits.length)];
+                        const element = document.querySelector(`[data-row="${i}"][data-col="${j}"]`);
+                        element.textContent = board[i][j];
+                    }
+                }
+            }
+        }
+
+        function clearSelection() {
+            selectedCells.forEach(cell => {
+                const element = document.querySelector(`[data-row="${cell.row}"][data-col="${cell.col}"]`);
+                element.classList.remove('selected');
+            });
+            selectedCells = [];
+        }
+
+        function updateScore(count) {
+            score += count * 10;
+            document.getElementById('score').textContent = score;
+            
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('highScore', highScore);
+                document.getElementById('highScore').textContent = highScore;
+            }
+        }
+
+        function startGame() {
+            score = 0;
+            document.getElementById('score').textContent = '0';
+            document.getElementById('gameBoard').innerHTML = '';
+            document.getElementById('gameBoard').classList.remove('disabled');
+            isGameActive = true;
+            createBoard();
+        }
+
+        document.getElementById('startButton').addEventListener('click', () => {
+            const button = document.getElementById('startButton');
+            button.textContent = '重新开始';
+            startGame();
+        });
+
+        document.getElementById('gameBoard').classList.add('disabled');
+
+    </script>
+</body>
+</html>
